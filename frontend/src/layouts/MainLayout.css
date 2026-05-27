@@ -1,0 +1,30 @@
+/* Main Layout Styles */
+.layout {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.layout__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.3s ease;
+  min-width: 0;
+}
+
+.layout__main--shifted {
+  margin-left: 260px;
+}
+
+.layout__content {
+  flex: 1;
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .layout__main--shifted {
+    margin-left: 0;
+  }
+}

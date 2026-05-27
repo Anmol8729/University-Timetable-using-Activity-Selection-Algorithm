@@ -1,0 +1,643 @@
+/* ============================================================
+   Activity Selection Visualizer — University Timetable Theme
+   Dark navy background · Real clock times · Gantt bars
+   ============================================================ */
+
+/* ── Root container ─────────────────────────────────────── */
+.av {
+  background: #0d1b2e;
+  border-radius: 12px;
+  border: 1px solid #1e3a5f;
+  overflow: hidden;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  color: #e2e8f0;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.55);
+  position: relative;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+.av__header {
+  background: #0a1628;
+  border-bottom: 1px solid #1e3a5f;
+  padding: 0.875rem 1.25rem 0;
+}
+
+.av__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.av__title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 0.02em;
+}
+
+.av__title-accent { color: #f59e0b; }
+
+.av__title-sub {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: #64748b;
+  margin-left: 0.25rem;
+}
+
+/* Window chrome dots */
+.av__chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0 0.7rem;
+}
+
+.av__dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.av__dot--red    { background: #ef4444; }
+.av__dot--yellow { background: #f59e0b; }
+.av__dot--green  { background: #22c55e; }
+
+.av__chrome-label {
+  font-size: 0.73rem;
+  color: #475569;
+  margin-left: 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Day tabs ───────────────────────────────────────────── */
+.av__day-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.6rem 1.25rem;
+  background: #0a1628;
+  border-bottom: 1px solid #1e3a5f;
+  flex-wrap: wrap;
+}
+
+.av__day-tab {
+  padding: 0.3rem 0.85rem;
+  border-radius: 5px;
+  border: 1px solid #2d4a7a;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.05em;
+}
+
+.av__day-tab:hover { background: #1e3a5f; color: #93c5fd; }
+
+.av__day-tab--active {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  color: #fff;
+}
+
+.av__day-note {
+  font-size: 0.7rem;
+  color: #334155;
+  margin-left: 0.5rem;
+  font-style: italic;
+}
+
+/* ── Chart area ─────────────────────────────────────────── */
+.av__chart {
+  padding: 0.75rem 1.25rem 0;
+  overflow-x: auto;
+  position: relative;
+}
+
+.av__rows { min-width: 640px; }
+
+/* ── Each activity row ──────────────────────────────────── */
+.av__row {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  margin-bottom: 3px;
+}
+
+/* Y-axis label — wider to fit subject name */
+.av__row-label {
+  width: 130px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-right: 0.75rem;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.av__row-label--axis { width: 130px; }
+
+.av__row-subject {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+  text-align: right;
+}
+
+.av__row-meta {
+  font-size: 0.65rem;
+  color: #475569;
+  font-family: monospace;
+}
+
+/* ── Timeline track ─────────────────────────────────────── */
+.av__track {
+  flex: 1;
+  position: relative;
+  height: 34px;
+}
+
+/* Vertical hour grid lines */
+.av__grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+
+/* Lunch break shading */
+.av__lunch-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(245, 158, 11, 0.05);
+  border-left: 1px dashed rgba(245, 158, 11, 0.2);
+  border-right: 1px dashed rgba(245, 158, 11, 0.2);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Last finish time vertical marker */
+.av__finish-marker {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: #f59e0b;
+  opacity: 0.9;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: 0 0 8px #f59e0baa;
+  transition: left 0.3s ease;
+}
+
+/* ── Activity bar ───────────────────────────────────────── */
+.av__bar {
+  position: absolute;
+  top: 5px;
+  height: 26px;
+  border-radius: 5px;
+  border: 1.5px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, opacity 0.25s;
+  z-index: 3;
+  cursor: pointer;
+  min-width: 24px;
+}
+
+.av__bar:hover {
+  z-index: 20;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25) !important;
+  filter: brightness(1.15);
+}
+
+.av__bar--rejected {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+/* Pulse for currently evaluating bar */
+.av__bar--pulse {
+  animation: barPulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes barPulse {
+  from { box-shadow: 0 0 4px 1px rgba(245, 158, 11, 0.35); }
+  to   { box-shadow: 0 0 14px 5px rgba(245, 158, 11, 0.75); }
+}
+
+.av__bar-id   { font-weight: 700; flex-shrink: 0; font-size: 0.68rem; }
+.av__bar-room { font-size: 0.62rem; opacity: 0.85; flex-shrink: 0; }
+.av__bar-time { font-size: 0.6rem; opacity: 0.75; font-family: monospace; }
+
+/* ── X-axis ─────────────────────────────────────────────── */
+.av__xaxis {
+  display: flex;
+  align-items: flex-start;
+  height: 22px;
+  margin-top: 2px;
+}
+
+.av__track--axis {
+  height: 22px;
+  border-top: 1px solid #1e3a5f;
+}
+
+.av__tick {
+  position: absolute;
+  top: 4px;
+  font-size: 0.68rem;
+  color: #475569;
+  transform: translateX(-50%);
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+/* ── Tooltip ────────────────────────────────────────────── */
+.av__tooltip {
+  position: absolute;
+  background: #0f2040;
+  border: 1px solid #2d4a7a;
+  border-radius: 7px;
+  padding: 0.6rem 0.875rem;
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  pointer-events: none;
+  z-index: 100;
+  transform: translate(-50%, -100%);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  min-width: 180px;
+  white-space: nowrap;
+}
+
+.av__tooltip-subject {
+  font-weight: 700;
+  color: #f59e0b;
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.av__tooltip-row {
+  color: #94a3b8;
+  margin-bottom: 0.15rem;
+  font-size: 0.75rem;
+}
+
+/* ── Legend ─────────────────────────────────────────────── */
+.av__legend {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.65rem 1.25rem;
+  border-top: 1px solid #1e3a5f;
+  flex-wrap: wrap;
+}
+
+.av__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.av__legend-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.av__legend-marker {
+  color: #f59e0b;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.av__legend-lunch {
+  width: 13px;
+  height: 13px;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px dashed rgba(245, 158, 11, 0.4);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.av__legend-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+/* ── Step description ───────────────────────────────────── */
+.av__description {
+  margin: 0 1.25rem;
+  padding: 0.55rem 0.875rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: #0f2040;
+  border: 1px solid #1e3a5f;
+  color: #64748b;
+  min-height: 34px;
+  font-family: monospace;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+  letter-spacing: 0.01em;
+}
+
+.av__description--select {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: #22c55e44;
+  color: #86efac;
+}
+
+.av__description--reject {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: #ef444444;
+  color: #fca5a5;
+}
+
+.av__description--done {
+  background: rgba(59, 130, 246, 0.08);
+  border-color: #3b82f644;
+  color: #93c5fd;
+}
+
+/* ── Controls ───────────────────────────────────────────── */
+.av__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1.25rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.av__controls-left  { display: flex; align-items: center; gap: 0.4rem; }
+.av__controls-right { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+
+.av__ctrl-btn {
+  background: #1e3a5f;
+  border: 1px solid #2d4a7a;
+  color: #93c5fd;
+  padding: 0.38rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.av__ctrl-btn:hover:not(:disabled) { background: #2d4a7a; color: #fff; }
+.av__ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.av__ctrl-btn--play {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  color: #fff;
+  padding: 0.38rem 1rem;
+  font-weight: 600;
+}
+.av__ctrl-btn--play:hover:not(:disabled) { background: #2563eb; }
+
+.av__speed-label { font-size: 0.72rem; color: #475569; }
+.av__speed-slider { width: 80px; accent-color: #3b82f6; cursor: pointer; }
+.av__speed-val { font-size: 0.72rem; color: #64748b; font-family: monospace; min-width: 30px; }
+
+.av__step-counter {
+  font-size: 0.72rem;
+  color: #475569;
+  font-family: monospace;
+  background: #0f2040;
+  padding: 0.22rem 0.55rem;
+  border-radius: 4px;
+  border: 1px solid #1e3a5f;
+}
+
+/* ── Progress bar ───────────────────────────────────────── */
+.av__progress-track {
+  height: 3px;
+  background: #1e3a5f;
+  margin: 0 1.25rem;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.av__progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #22c55e);
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+
+/* ── Sorted chips ───────────────────────────────────────── */
+.av__sorted {
+  padding: 0.65rem 1.25rem 0.5rem;
+  border-top: 1px solid #1e3a5f;
+}
+
+.av__sorted-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.45rem;
+}
+
+.av__sorted-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.av__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 4px;
+  border: 1px solid;
+  font-size: 0.7rem;
+  font-family: monospace;
+  font-weight: 600;
+  transition: background 0.25s, border-color 0.25s, color 0.25s;
+  cursor: default;
+}
+
+.av__chip-time {
+  font-size: 0.62rem;
+  opacity: 0.75;
+  font-weight: 400;
+}
+
+/* ── Stats row ──────────────────────────────────────────── */
+.av__stats {
+  display: flex;
+  border-top: 1px solid #1e3a5f;
+}
+
+.av__stat {
+  flex: 1;
+  text-align: center;
+  padding: 0.875rem 0.5rem;
+  border-right: 1px solid #1e3a5f;
+}
+.av__stat:last-child { border-right: none; }
+
+.av__stat-val {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 0.2rem;
+}
+
+.av__stat-label {
+  font-size: 0.68rem;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ── Final schedule table ───────────────────────────────── */
+.av__schedule-table {
+  border-top: 1px solid #1e3a5f;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.av__schedule-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin-bottom: 0.75rem;
+}
+
+.av__schedule-grid {
+  display: grid;
+  grid-template-columns: 130px 1fr 1fr 80px 70px;
+  gap: 0;
+  border: 1px solid #1e3a5f;
+  border-radius: 7px;
+  overflow: hidden;
+  font-size: 0.78rem;
+}
+
+.av__schedule-head {
+  background: #0f2040;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #1e3a5f;
+  border-right: 1px solid #1e3a5f;
+}
+.av__schedule-head:last-child { border-right: none; }
+
+.av__schedule-cell {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #0f2040;
+  border-right: 1px solid #0f2040;
+  color: #94a3b8;
+  vertical-align: middle;
+  display: flex;
+  align-items: center;
+}
+.av__schedule-cell:last-child { border-right: none; }
+
+/* Last row — no bottom border */
+.av__schedule-grid > .av__schedule-cell:nth-last-child(-n+5) {
+  border-bottom: none;
+}
+
+.av__schedule-cell--time {
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: #f59e0b;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.av__schedule-cell--subject {
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.av__room-badge {
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid #3b82f644;
+  color: #93c5fd;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.av__sem-badge {
+  background: rgba(139, 92, 246, 0.15);
+  border: 1px solid #8b5cf644;
+  color: #c4b5fd;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* ── Shared buttons ─────────────────────────────────────── */
+.av__btn {
+  padding: 0.32rem 0.7rem;
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.av__btn--outline {
+  background: transparent;
+  border-color: #2d4a7a;
+  color: #93c5fd;
+}
+.av__btn--outline:hover,
+.av__btn--active { background: #1e3a5f; color: #fff; }
+
+.av__btn--green {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: #22c55e44;
+  color: #86efac;
+}
+.av__btn--green:hover { background: rgba(34, 197, 94, 0.22); }
+
+/* ── Responsive ─────────────────────────────────────────── */
+@media (max-width: 700px) {
+  .av__controls { flex-direction: column; align-items: flex-start; }
+  .av__stats { flex-wrap: wrap; }
+  .av__stat { flex: 1 1 50%; }
+  .av__schedule-grid { grid-template-columns: 110px 1fr 1fr 70px 60px; font-size: 0.72rem; }
+  .av__row-label { width: 100px; }
+  .av__row-label--axis { width: 100px; }
+}
